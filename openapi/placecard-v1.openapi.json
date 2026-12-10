@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Placecard registry",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "summary": "Register your app's cards with Placecard and record what people collect.",
     "description": "Eight calls. Six go from your server with your app key: register a card set and its cards, record a collect, read what one person holds, link a person when they sign in to your app, move a guest's cards to them, and read a set back. The seventh, the list of apps on Pincast, is public and needs no key. The eighth, POST /test-apps, needs no key or account either: it makes a test app to try these calls with, and is the one call the older address doesn't take.\n\nAddresses: call https://api.pincast.fm/v1 with your key in the X-Pincast-Key header. The older address, https://www.pincaster.com/api/placecard/v1, and the header's older name, X-Placecard-Key, keep working: the same calls and the same answers, except that a key error at the older address names X-Placecard-Key.\n\nChecks run in this order on every call that takes a key: the key first (400 when X-Pincast-Key and X-Placecard-Key both come and differ, 401 without one, 403 for a wrong, revoked, expired or disabled one), then your key's limit (429), then your app's daily quota (429), then whether this key may make this call (403), then the set id (400), then the Idempotency-Key when one is sent (400), then the body (400). Three more checks follow the body, each a 403: a collect that sends a whole card needs sets:write, a test key's call must name a test person, and a collect for a signed in person or a claim needs that person's sign-in link. Every error answers with the same JSON body: see the Error schema. On a 4xx its data says what to do: a code to branch on, the field at fault when there is one, and a fix in one sentence.\n\nRetries: every call that takes a key is safe to send again, and each write says how. POST /test-apps makes a new app each time, so send it again only after a failure. For the three writes (PUT a set, POST a collect, POST a claim) you can also send an Idempotency-Key header: Placecard keeps the first 200 answer to that key for 24 hours and answers a retry with it, marked Idempotent-Replayed: true, without running the call again.\n\nSign-in: when a person signs in to your app through id.pincast.fm, send their ID token to POST /people once. Placecard checks it with id.pincast.fm and links the person to your app. From then on your key can record collects (actor.source logto) and claims (to) for that person, and for nobody who hasn't signed in to your app: those calls answer 403. Guest collects need no link, and a guest token is never a person's id: a guest collect for an id that holds cards in your app as a signed-in person answers 409. Placecard reads only the token's issuer, subject, audience and times, and keeps none of the person's profile.\n\nKeys: a secret key may make every call. A restricted key may make only the calls its abilities name: sets:read for GET /sets/{set}, sets:write for PUT /sets/{set}, collects:read for GET /sets/{set}/collects, collects:write for POST /sets/{set}/collects, claims:write for POST /sets/{set}/claims and people:write for POST /people. A collect that sends a whole card creates or rewrites that card, so it needs sets:write too.\n\nTest keys: a test key reaches only its own test app and writes only for test people, whose ids start test_. Test people need no sign-in link, and POST /people takes testPerson in place of token and stores nothing. A test app holds at most 3 sets, 200 cards and 1,000 collects until someone claims it, then 20 sets, 2,000 cards and 20,000 collects. Each person's hold of a card counts as one collect, and so does a parent card held through it. A write past those limits answers 409 test_limit_reached. A write that adds nothing always goes through, so an app at its limit can still update what it holds and resend a collect.\n\nLimits: each key takes 600 calls a minute, counted over the last 60 seconds, unless Pincast gave it a limit of its own. The key POST /test-apps makes takes 60. Past that, a call answers 429 rate_limited with a Retry-After header, the seconds to wait, and the refused call counts toward nothing, so the call sent after the wait goes through.\n\nEach app also has a quota of calls for the UTC day, counted across its keys: 2,000 for a test app, 50,000 for a live app that isn't listed and 200,000 for a listed app, unless Pincast set one of its own. An app Pincast set up by hand, with no owner on the dashboard, has no quota. Past its quota, a call answers 429 quota_exceeded with a Retry-After header, the seconds to the next UTC midnight. That refused call adds nothing to the day, and it still takes a place in the key's minute. Any other call that gets past the key check counts toward both, whatever it answers.\n\nPlacecard logs each call made with your key (its time, method, path without the query string, key and answer, never the body) and keeps the log 90 days. The list of apps has no limit of its own and logs nothing: its answer is the same for everyone, and the edge keeps it 5 minutes.\n\nThis file describes the registry as it runs today. The tests in tests/placecardApiV1.test.js send every example here to the real handlers and fail when an answer and this file disagree."
   },
@@ -108,7 +108,7 @@
             }
           },
           "400": {
-            "description": "The set id or the body breaks a rule. Messages: Invalid set id; Invalid Idempotency-Key; JSON body required; name required (120 characters at most); meta must be an object under 8000 characters; meta.checkout must be a Pincast checkout path; cards must be an array; At most 5000 cards per call; cards[i]: followed by the card's rule; Duplicate card keys in one call; Parent cards not registered: followed by up to five keys.",
+            "description": "The set id or the body breaks a rule. Messages: Invalid set id; Invalid Idempotency-Key; JSON body required; name required (120 characters at most); meta must be an object under 8000 characters; meta.checkout must be a Pincast checkout path; meta.places is for Pincast's own apps; cards must be an array; At most 5000 cards per call; cards[i]: followed by the card's rule; Duplicate card keys in one call; Parent cards not registered: followed by up to five keys.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
           "401": { "$ref": "#/components/responses/KeyMissing" },
@@ -482,7 +482,7 @@
         },
         "responses": {
           "200": {
-            "description": "The test app, its key and its claim code.",
+            "description": "The test app, its key, its claim code and the developer terms that apply to it.",
             "headers": {
               "Cache-Control": {
                 "$ref": "#/components/headers/NoStore"
@@ -510,7 +510,8 @@
                         "url": "https://pincast.fm/developers/claim#code=pcc_Ex4mpleCodeNotRealEx4mpleCodeNotRealEx4mple",
                         "expiresAt": "2026-11-29T15:04:05.123Z"
                       },
-                      "api": "https://api.pincast.fm/v1"
+                      "api": "https://api.pincast.fm/v1",
+                      "terms": "https://pincast.fm/developers/terms"
                     }
                   }
                 }
@@ -763,7 +764,7 @@
         "additionalProperties": false,
         "properties": {
           "name": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Trimmed before the check." },
-          "meta": { "type": "object", "description": "Anything about the set your app wants kept, under 8000 characters as JSON. Two keys matter to every app: listed (false keeps the set off the map, the front page and card pages for people who do not hold its cards) and checkout (refused with field_invalid unless it is one of Pincast's own checkout paths for your app; selling through Pincast's checkout comes later)." },
+          "meta": { "type": "object", "description": "Anything about the set your app wants kept, under 8000 characters as JSON. Two keys matter to every app: listed (false keeps the set off the map, the front page and card pages for people who do not hold its cards) and checkout (refused with field_invalid unless it is one of Pincast's own checkout paths for your app; selling through Pincast's checkout comes later). places is for Pincast's own apps and is refused with field_invalid from any other." },
           "cards": { "type": "array", "maxItems": 5000, "items": { "$ref": "#/components/schemas/Card" } }
         }
       },
@@ -842,7 +843,7 @@
             ]
           },
           "actor": { "$ref": "#/components/schemas/Actor" },
-          "at": { "$ref": "#/components/schemas/Time", "description": "When it was collected, on your app's clock. Not more than five minutes ahead of Placecard's clock, and not before 2015. Leave it out for now." },
+          "at": { "$ref": "#/components/schemas/Time", "description": "When it was collected, on your app's clock. Not more than five minutes ahead of Placecard's clock, and not before 2015. Send it with every collect: a collect sent again with the same at changes nothing. Without it, Placecard uses its own clock, so each resend counts as another collect." },
           "lat": { "type": "number", "minimum": -90, "maximum": 90, "description": "Where it was collected. Sent with lng." },
           "lng": { "type": "number", "minimum": -180, "maximum": 180, "description": "Sent with lat." },
           "accuracy": { "type": "number", "minimum": 0, "description": "How sure the place is, in metres." }
@@ -966,7 +967,8 @@
           "key",
           "keyId",
           "claim",
-          "api"
+          "api",
+          "terms"
         ],
         "additionalProperties": false,
         "properties": {
@@ -1032,6 +1034,12 @@
           },
           "api": {
             "const": "https://api.pincast.fm/v1"
+          },
+          "terms": {
+            "type": "string",
+            "format": "uri",
+            "description": "The developer terms that apply to this test app from its first call.",
+            "examples": ["https://pincast.fm/developers/terms"]
           }
         }
       },
