@@ -17,7 +17,7 @@ after(() => mock.close())
 
 function make() {
   mock.reset()
-  let t = 1_000_000
+  let t = Date.parse('2026-12-10T12:00:00.000Z')
   const now = () => (t += 1000)
   const client = new Pincast({ key: KEY, baseUrl: mock.url, retries: 0 })
   return new ResendQueue(client, { store: new MemoryStore(), settleMs: 0, now })
@@ -33,6 +33,25 @@ test('a collect is kept, sent with its own Idempotency-Key, and marked sent', as
   assert.equal(item.state, 'sent')
   assert.equal(item.answer.collected, true)
   assert.equal(sent()[0].headers['idempotency-key'], item.idempotencyKey)
+})
+
+test('a collect kept without at is sent with the time it was kept, and a resend sends that same at', async () => {
+  const q = make()
+  mock.answerNext(busy)
+  const first = await q.collect(SET, body())
+  const kept = (await q.store.get(first.id)).body.at
+  assert.equal(kept, new Date(Date.parse(kept)).toISOString())
+  await q.collect(SET, body('test_ben'))
+  const ats = sent().map((r) => r.body.at)
+  assert.equal(ats[0], kept)
+  assert.equal(ats.at(-1), kept, 'the resend carries the at it was kept with')
+})
+
+test('a collect that names its own at keeps it', async () => {
+  const q = make()
+  const at = '2026-12-01T10:00:00.000Z'
+  await q.collect(SET, { ...body(), at })
+  assert.equal(sent()[0].body.at, at)
 })
 
 test('a collect Placecard could not take stays unsent and goes out after the next one, with the same key', async () => {

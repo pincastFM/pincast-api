@@ -64,6 +64,8 @@ A `429` or `503` that sends `Retry-After` is waited out and sent again, with the
 new Pincast({ key, retries: 2, maxRetryWait: 60 })
 ```
 
+In a route that a person's request is waiting on, a minute's wait is too long. Pass `retries: 0`, or a `maxRetryWait` of a few seconds, and answer the person from the error.
+
 ## Errors
 
 Every failure is a `PincastError`. When Placecard refuses a call, the error carries its answer:
@@ -107,7 +109,7 @@ await queue.collect('park-birds', { card: 'bird:robin', actor })
 await queue.release(personId)
 ```
 
-Each kept collect has its own `Idempotency-Key`, so a resend never records it twice. A refused collect keeps its error and is not sent again. The default store lives in memory. For a server that restarts, write a store on your database with the five methods of `MemoryStore`.
+Each kept collect has its own `Idempotency-Key`, so a resend never records it twice. A collect you keep without `at` gets the time it was kept, so one sent days later still counts once, at the time the person collected it. A refused collect keeps its error and is not sent again. The default store lives in memory. For a server that restarts, write a store on your database with the five methods of `MemoryStore`.
 
 ## Testing without Pincast
 

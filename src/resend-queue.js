@@ -2,6 +2,7 @@
 // kept before it is sent, so a visit never waits on Placecard and none is lost when Placecard is
 // down, busy or the key is wrong. Each kept collect is sent with its own Idempotency-Key, made once
 // when it is kept, so sending it again never records it twice and the body never changes under it.
+// A collect kept with no at gets the time it was kept as its at.
 //
 // After a send, the queue tries up to `batch` other unsent collects, newest first, and stops at the
 // first failure that is not that collect's own fault (PincastError.kind):
@@ -72,7 +73,10 @@ export class ResendQueue {
 
   // Keep a collect, send it, then send up to `batch` others. Never throws for a send:
   // returns { id, result, resent } where result is 'sent', 'waiting', 'refused' or 'unsent'.
+  // A collect with no at gets the time it was kept, so a resend, even past the 24 hours Placecard
+  // keeps an Idempotency-Key, records it once and at the time the person collected it.
   async collect(set, body) {
+    if (body && typeof body === 'object' && body.at === undefined) body = { ...body, at: new Date(this.#now()).toISOString() }
     const id = await this.#store.add({
       set, body, person: body?.actor?.id ?? null, idempotencyKey: globalThis.crypto.randomUUID(),
       keptAt: this.#now(), state: 'unsent', error: null, sentAt: null, answer: null,
