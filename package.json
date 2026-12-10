@@ -1,6 +1,6 @@
 {
   "name": "@pincast/api",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Typed client for the Pincast card registry (Placecard v1): sets, cards, collects, claims and test apps.",
   "license": "MIT",
   "repository": {

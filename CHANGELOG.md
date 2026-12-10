@@ -2,6 +2,23 @@
 
 Each release of `@pincast/api`, newest first. The README's Versions section explains what a patch, a minor and a major mean for this package. There are no dates here because npm keeps them.
 
+## 0.2.0
+
+Built from version 1.1.0 of the Placecard registry's API file.
+
+### Added
+
+- `postTestApp` returns `terms`, the address of the developer terms the test app runs under.
+
+### Changed
+
+- The API file now says to send `at` with every collect. A collect sent again with the same `at` changes nothing. Without `at`, Placecard uses its own clock, so each resend counts as another collect.
+
+### Fixed
+
+- `@pincast/api/resend-queue` gives a collect kept without `at` the time it was kept, so a collect sent again later still counts once, at the time it happened.
+- `@pincast/api/mock` answers `putSet`, `getSet`, `getCollects` and `postClaim` with the set the call named. It used to answer with the example set's name.
+
 ## 0.1.0
 
 The first release, built from version 1.0.0 of the Placecard registry's API file.
