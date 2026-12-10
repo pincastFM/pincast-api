@@ -128,6 +128,8 @@ export async function startMock(options = {}) {
       return answer(res, path, 200, prior.body, { ...prior.headers, 'Idempotent-Replayed': 'true' })
     }
     const ex = exampleFor(o, body)
+    // The example names its own set: answer with the set the call named, as the registry does.
+    if (params.set !== undefined && ex.value && typeof ex.value.set === 'string') ex.value.set = decodeURIComponent(params.set)
     const given = answer(res, path, 200, ex.value, okHeaders(o), ex.schema)
     if (keptKey && given.status === 200) kept.set(keptKey, { text, body: given.body, headers: given.headers })
   }

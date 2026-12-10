@@ -37,6 +37,15 @@ test('sends the key in X-Pincast-Key, never in the address', async () => {
   assert.ok(!r.path.includes(SECRET_PART) && !r.query.toString().includes(SECRET_PART))
 })
 
+test('the mock answers with the set the call named, not the example\'s own', async () => {
+  const { client } = make()
+  const own = 'old-town-lanterns'
+  assert.equal((await client.putSet(own, { name: 'Old Town Lanterns' })).set, own)
+  assert.equal((await client.getSet(own)).set, own)
+  assert.equal((await client.getCollects(own, { actor: 'test_ana' })).set, own)
+  assert.equal((await client.postClaim(own, { from: 'test_guest', to: 'test_ana' })).set, own)
+})
+
 test('puts a new Idempotency-Key on each of the three writes, and none on the other calls', async () => {
   const { client } = make()
   await client.putSet(SET, { name: 'Central Park Trees' })
