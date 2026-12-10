@@ -176,6 +176,11 @@ test('changelog: versions by the rule, and the entry check', () => {
 test('changelog: the next entry from commits since the tag, written and checked', (t) => {
   const dir = tempDir(t)
   const pkg = packageCopy(dir, ['package.json', 'CHANGELOG.md', 'scripts/changelog.mjs', 'src/openapi.js', API])
+  // The copy starts at the first release, whatever version the package is at now.
+  const pj = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8'))
+  writeFileSync(join(pkg, 'package.json'), JSON.stringify({ ...pj, version: '0.1.0' }, null, 2) + '\n')
+  const cl = readFileSync(join(pkg, 'CHANGELOG.md'), 'utf8')
+  writeFileSync(join(pkg, 'CHANGELOG.md'), cl.slice(0, cl.indexOf('\n## ') + 1) + cl.slice(cl.indexOf('\n## 0.1.0\n') + 1))
   const run = (...a) => {
     const r = spawnSync(process.execPath, [join(pkg, 'scripts', 'changelog.mjs'), ...a], { env: GIT_ENV, encoding: 'utf8' })
     return { code: r.status, out: r.stdout + r.stderr }
